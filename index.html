@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stylish Location & Weather</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+:root{
+  --bg:#f0f4ff;--card:#ffffff;--accent:#2b8cff;--muted:#6b7280;--shadow:0 12px 25px rgba(43,140,255,0.08);--radius:16px;
+  font-family:'Segoe UI',sans-serif;
+}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#e6f0ff,#f0f4ff);display:flex;align-items:center;justify-content:center;padding:20px;}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);max-width:750px;width:100%;padding:28px;transition:0.3s;}
+.card:hover{box-shadow:0 18px 35px rgba(43,140,255,0.12);}
+.header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.header .title h1{margin:0;font-size:22px;color:#0f172a;}
+.header .title p{margin:2px 0 0;color:var(--muted);font-size:14px;}
+.date{text-align:right;}
+.date .day{font-weight:600;font-size:18px;color:#0f172a;}
+.date .time{color:var(--muted);font-size:14px;margin-top:4px;}
+.content{display:grid;grid-template-columns:1fr 300px;gap:18px;margin-top:20px;}
+.box{background:linear-gradient(180deg,#fff,#f9faff);border-radius:var(--radius);padding:18px;box-shadow:0 6px 18px rgba(11,22,55,0.04);position:relative;}
+.box h3{margin:0 0 10px 0;font-size:16px;color:#0f172a;display:flex;align-items:center;gap:8px;}
+.loc-value{font-weight:600;color:#0b1220;word-break:break-word;margin-top:4px;}
+.muted{color:var(--muted);font-size:13px;}
+.actions{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;}
+.btn{background:var(--accent);color:#fff;padding:10px 14px;border-radius:12px;border:0;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:6px;transition:0.2s;}
+.btn:hover{opacity:0.9;}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid rgba(43,140,255,0.2);}
+.map-preview{height:160px;border-radius:12px;background:linear-gradient(90deg,#eef3ff,#f0f4ff);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;text-align:center;padding:10px;transition:0.2s;}
+.map-preview a{text-decoration:none;color:inherit;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.weather-box{margin-top:12px;padding:12px;background:#eef6ff;border-radius:12px;font-size:14px;color:#0f172a;display:flex;align-items:center;gap:6px;}
+.weather-box i{color:#2b8cff;font-size:16px;}
+.error{color:#b91c1c;font-weight:600;}
+@media(max-width:760px){.content{grid-template-columns:1fr;}.date{text-align:left;margin-top:12px;}}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <div class="title">
+      <h1><i class="bi bi-geo-alt-fill"></i> Location & Weather</h1>
+      <p>Latitude/Longitude, City, Weather, and Live Time</p>
+    </div>
+    <div class="date" id="dateBlock">
+      <div class="day" id="dateText">—</div>
+      <div class="time" id="timeText">—</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="box">
+      <h3><i class="bi bi-pin-map-fill"></i> Location</h3>
+      <div class="muted">Latitude / Longitude</div>
+      <div class="loc-value" id="coords">—</div>
+      <div class="muted">City</div>
+      <div class="loc-value" id="city">—</div>
+
+      <div class="actions">
+        <button class="btn" id="refreshBtn"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+        <button class="btn ghost" id="mapsBtn" disabled><i class="bi bi-map"></i> Google Maps</button>
+      </div>
+
+      <div class="map-preview" id="mapPreview">Map preview will appear here</div>
+      <div class="weather-box" id="weatherInfo"><i class="bi bi-cloud-sun-fill"></i> Weather info will appear here</div>
+      <div id="errorArea" style="display:none"><div class="error" id="locError">—</div></div>
+    </div>
+
+    <div class="box">
+      <h3><i class="bi bi-clock-fill"></i> Live Clock</h3>
+      <div class="muted">Local Timezone</div>
+      <div style="font-weight:600; margin-top:6px;" id="tzInfo">—</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+function startClock(){
+  const dateText=document.getElementById('dateText');
+  const timeText=document.getElementById('timeText');
+  const tzInfo=document.getElementById('tzInfo');
+  function tick(){
+    const now=new Date();
+    const day=days[now.getDay()];
+    const date=now.getDate();
+    const month=months[now.getMonth()];
+    const year=now.getFullYear();
+    const hours=String(now.getHours()).padStart(2,'0');
+    const minutes=String(now.getMinutes()).padStart(2,'0');
+    const seconds=String(now.getSeconds()).padStart(2,'0');
+    dateText.textContent=`${day}, ${month} ${date}, ${year}`;
+    timeText.textContent=`${hours}:${minutes}:${seconds}`;
+    tzInfo.textContent=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
+  tick();
+  setInterval(tick,1000);
+}
+
+const coordsEl=document.getElementById('coords');
+const mapsBtn=document.getElementById('mapsBtn');
+const mapPreview=document.getElementById('mapPreview');
+const locError=document.getElementById('locError');
+const errorArea=document.getElementById('errorArea');
+const cityEl=document.getElementById('city');
+const weatherEl=document.getElementById('weatherInfo');
+
+function showError(msg){errorArea.style.display='block';locError.textContent=msg;}
+function clearError(){errorArea.style.display='none';locError.textContent='';}
+
+async function getCity(lat,lon){
+  try{
+    const resp=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
+    const data=await resp.json();
+    cityEl.textContent=data.address.city||data.address.town||data.address.village||data.address.county||'—';
+  }catch(e){cityEl.textContent='—';}
+}
+
+async function getWeather(lat,lon){
+  try{
+    const resp=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
+    const data=await resp.json();
+    if(data.current_weather){
+      weatherEl.innerHTML=`<i class="bi bi-cloud-sun-fill"></i> ${data.current_weather.temperature}°C, Wind ${data.current_weather.windspeed} km/h`;
+    }else{
+      weatherEl.textContent='Weather info not available';
+    }
+  }catch(e){weatherEl.textContent='Weather info not available';}
+}
+
+function displayLocation(position){
+  clearError();
+  const lat=position.coords.latitude.toFixed(6);
+  const lon=position.coords.longitude.toFixed(6);
+  coordsEl.textContent=`${lat} , ${lon}`;
+  mapsBtn.disabled=false;
+  mapsBtn.onclick=()=>window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,'_blank');
+  mapPreview.innerHTML=`<a href="https://www.google.com/maps/@${lat},${lon},15z" target="_blank"><div style="font-weight:700">${lat}, ${lon}<br><small style="color:#6b7280">Click to open in Google Maps</small></div></a>`;
+  getCity(lat,lon);
+  getWeather(lat,lon);
+}
+
+function handleLocError(err){
+  let msg='';
+  switch(err.code){
+    case err.PERMISSION_DENIED: msg='Location permission denied'; break;
+    case err.POSITION_UNAVAILABLE: msg='Position unavailable'; break;
+    case err.TIMEOUT: msg='Location request timed out'; break;
+    default: msg='Unknown error fetching location';
+  }
+  showError(msg);
+  coordsEl.textContent='—'; cityEl.textContent='—'; weatherEl.textContent='—'; mapPreview.textContent='Location not available';
+  mapsBtn.disabled=true;
+}
+
+function requestLocation(){
+  clearError();
+  if(!('geolocation' in navigator)){showError('Geolocation API not available'); return;}
+  navigator.geolocation.getCurrentPosition(displayLocation,handleLocError,{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
+}
+
+document.getElementById('refreshBtn').addEventListener('click',requestLocation);
+
+startClock();
+requestLocation();
+</script>
+</body>
+</html>
